@@ -1,4 +1,4 @@
-use crate::settings::DragMode;
+use crate::settings::{DragMode, WarpMode};
 use macroquad::logging as log;
 use macroquad::prelude as mq;
 use nertsio_types as ni_ty;
@@ -6,6 +6,127 @@ use nertsio_ui_metrics as metrics;
 
 pub const NERTS_OVERLAY_COLOR: mq::Color = mq::Color::new(1.0, 1.0, 1.0, 0.4);
 pub const NERTS_TEXT_COLOR: mq::Color = mq::Color::new(0.0, 0.0, 1.0, 1.0);
+
+const PLAYER_AREA_TOP_HEIGHT: f32 = 80.0;
+
+pub fn warp_pos(
+    pos: (f32, f32),
+    metrics: &metrics::HandMetrics,
+    mode: WarpMode,
+    loc: Option<metrics::PlayerLocation>,
+) -> (f32, f32) {
+    match loc {
+        Some(loc) => {
+            match mode {
+                WarpMode::Straight => pos,
+                WarpMode::CenterMe => {
+                    let wanted_x = -metrics.player_hand_width() / 2.0;
+
+                    // Only offset by a full player width to avoid splitting players across the
+                    // seam
+                    let offset = ((wanted_x - loc.x)
+                        / (metrics.player_hand_width() + metrics::PLAYER_SPACING))
+                        .trunc()
+                        * (metrics.player_hand_width() + metrics::PLAYER_SPACING)
+                        * if loc.inverted { -1.0 } else { 1.0 };
+
+                    let full_width = metrics.needed_screen_width();
+
+                    let side_player_count = if loc.inverted {
+                        metrics.max_side_player_count()
+                    } else {
+                        metrics.min_side_player_count()
+                    };
+
+                    let side_width = (metrics.player_hand_width() * (side_player_count as f32))
+                        + metrics::PLAYER_SPACING * (side_player_count - 1) as f32;
+
+                    let player_segment_x = {
+                        let result = pos.0 + offset;
+                        if result < -side_width / 2.0 {
+                            result + side_width
+                        } else if result > side_width / 2.0 {
+                            result - side_width
+                        } else {
+                            result
+                        }
+                    };
+
+                    let lake_segment_x = {
+                        let result = pos.0 + offset;
+                        if result < -full_width / 2.0 {
+                            result + full_width
+                        } else if result > full_width / 2.0 {
+                            result - full_width
+                        } else {
+                            result
+                        }
+                    };
+
+                    (
+                        if pos.1.abs() >= metrics::PLAYER_Y - PLAYER_AREA_TOP_HEIGHT {
+                            player_segment_x
+                        } else if pos.1.abs() < metrics::CARD_HEIGHT / 2.0 {
+                            lake_segment_x
+                        } else {
+                            let t = (pos.1.abs() - metrics::CARD_HEIGHT / 2.0)
+                                / (metrics::PLAYER_Y
+                                    - PLAYER_AREA_TOP_HEIGHT
+                                    - metrics::CARD_HEIGHT / 2.0);
+                            lake_segment_x + (player_segment_x - lake_segment_x) * t
+                        },
+                        pos.1,
+                    )
+                }
+            }
+        }
+        None => pos,
+    }
+}
+
+pub fn unwarp_pos(
+    pos: (f32, f32),
+    metrics: &metrics::HandMetrics,
+    mode: WarpMode,
+    loc: Option<metrics::PlayerLocation>,
+) -> (f32, f32) {
+    match loc {
+        Some(loc) => {
+            match mode {
+                WarpMode::Straight => pos,
+                WarpMode::CenterMe => {
+                    let wanted_x = -metrics.player_hand_width() / 2.0;
+                    let offset = wanted_x - loc.x;
+
+                    // TODO avoid duplicating this code
+                    let side_player_count = if loc.inverted {
+                        metrics.max_side_player_count()
+                    } else {
+                        metrics.min_side_player_count()
+                    };
+
+                    let side_width = (metrics.player_hand_width() * (side_player_count as f32))
+                        + metrics::PLAYER_SPACING * (side_player_count - 1) as f32;
+
+                    (
+                        {
+                            let result = pos.0 - offset;
+                            if result < -side_width / 2.0 {
+                                result + side_width
+                            } else if result > side_width / 2.0 {
+                                result - side_width
+                            } else {
+                                result
+                            }
+                        },
+                        pos.1,
+                    )
+                }
+            }
+        }
+        None => pos,
+    }
+}
 
 pub fn hand_metrics(hand: &ni_ty::HandState, nerts_pile_size: usize) -> metrics::HandMetrics {
     metrics::HandMetrics::new(
@@ -40,15 +161,19 @@ pub fn draw_player_stacks(
     held_info: &Option<ni_ty::HeldInfo>,
     metrics: &metrics::HandMetrics,
     location: metrics::PlayerLocation,
+    my_location: Option<metrics::PlayerLocation>,
     screen_center: mq::Vec2,
     started: bool,
     start_animation_progress: f32,
+    warp_mode: WarpMode,
 ) {
     let mut animation_not_consumed = start_animation_progress;
 
-    let stock_pos =
-        mq::Vec2::from(metrics.player_stack_pos(ni_ty::PlayerStackLocation::Stock, location))
-            + screen_center;
+    let warp_pos = |pos: (f32, f32)| warp_pos(pos, metrics, warp_mode, my_location);
+
+    let stock_pos = mq::Vec2::from(warp_pos(
+        metrics.player_stack_pos(ni_ty::PlayerStackLocation::Stock, location),
+    )) + screen_center;
 
     if player_state.stock_stack().is_empty() {
         ctx.draw_placeholder(stock_pos[0], stock_pos[1]);
@@ -57,9 +182,9 @@ pub fn draw_player_stacks(
     }
 
     if !player_state.nerts_stack().is_empty() {
-        let nerts_stack_pos =
-            mq::Vec2::from(metrics.player_stack_pos(ni_ty::PlayerStackLocation::Nerts, location))
-                + screen_center;
+        let nerts_stack_pos = mq::Vec2::from(warp_pos(
+            metrics.player_stack_pos(ni_ty::PlayerStackLocation::Nerts, location),
+        )) + screen_center;
         let card = player_state.nerts_stack().last().unwrap();
 
         if started {
@@ -131,7 +256,8 @@ pub fn draw_player_stacks(
         };
 
         let loc = ni_ty::PlayerStackLocation::Tableau(i as u8);
-        let target_pos = mq::Vec2::from(metrics.player_stack_pos(loc, location)) + screen_center;
+        let target_pos =
+            mq::Vec2::from(warp_pos(metrics.player_stack_pos(loc, location))) + screen_center;
 
         if started {
             ctx.draw_vertical_stack_cards(cards, target_pos[0], target_pos[1]);
@@ -174,9 +300,9 @@ pub fn draw_player_stacks(
     };
 
     if !waste_cards.is_empty() {
-        let waste_pos =
-            mq::Vec2::from(metrics.player_stack_pos(ni_ty::PlayerStackLocation::Waste, location))
-                + screen_center;
+        let waste_pos = mq::Vec2::from(warp_pos(
+            metrics.player_stack_pos(ni_ty::PlayerStackLocation::Waste, location),
+        )) + screen_center;
 
         ctx.draw_horizontal_stack_cards(waste_cards, waste_pos[0], waste_pos[1]);
     }
@@ -222,6 +348,8 @@ pub fn handle_input(
     let mouse_pressed = mq::is_mouse_button_pressed(mq::MouseButton::Left);
     let my_location = metrics.player_loc(my_player_idx);
 
+    let warp_pos = |pos: (f32, f32)| warp_pos(pos, metrics, settings.warp_mode, Some(my_location));
+
     if mouse_pressed
         || (mq::is_mouse_button_released(mq::MouseButton::Left)
             && match settings.drag_mode {
@@ -229,15 +357,15 @@ pub fn handle_input(
                 DragMode::Drag | DragMode::Hybrid => true,
             })
     {
-        let nerts_stack_pos = mq::Vec2::from(
+        let nerts_stack_pos = mq::Vec2::from(warp_pos(
             metrics.player_stack_pos(ni_ty::PlayerStackLocation::Nerts, my_location),
-        ) + screen_center;
-        let stock_stack_pos = mq::Vec2::from(
+        )) + screen_center;
+        let stock_stack_pos = mq::Vec2::from(warp_pos(
             metrics.player_stack_pos(ni_ty::PlayerStackLocation::Stock, my_location),
-        ) + screen_center;
-        let waste_stack_pos = mq::Vec2::from(
+        )) + screen_center;
+        let waste_stack_pos = mq::Vec2::from(warp_pos(
             metrics.player_stack_pos(ni_ty::PlayerStackLocation::Waste, my_location),
-        ) + screen_center;
+        )) + screen_center;
 
         if mq::Rect::new(
             stock_stack_pos[0],
@@ -404,7 +532,8 @@ pub fn handle_input(
                 let loc = ni_ty::PlayerStackLocation::Tableau(i as u8);
 
                 let stack_pos =
-                    mq::Vec2::from(metrics.player_stack_pos(loc, my_location)) + screen_center;
+                    mq::Vec2::from(warp_pos(metrics.player_stack_pos(loc, my_location)))
+                        + screen_center;
 
                 checker.check_stack(
                     mq::Rect::new(

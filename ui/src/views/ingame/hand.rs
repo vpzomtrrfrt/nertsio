@@ -63,7 +63,9 @@ impl views::ViewImpl for IngameHandView {
                     mouse_pos.1 * screen_size.1 / real_screen_size.1,
                 );
 
-                let (pred_hand_state, self_inverted) =
+                let warp_mode = ctx.settings_mutex.lock().unwrap().warp_mode;
+
+                let (pred_hand_state, self_inverted, my_location) =
                     if let Some(my_player_idx) = self.my_player_idx {
                         let my_player_idx_u8 = my_player_idx as u8;
 
@@ -118,16 +120,29 @@ impl views::ViewImpl for IngameHandView {
                             }
                         }
 
-                        hand_extra.last_mouse_position = Some((
-                            mouse_pos[0] - screen_center.0,
-                            mouse_pos[1] - screen_center.1,
+                        hand_extra.last_mouse_position = Some(ingame_hand_common::unwarp_pos(
+                            (
+                                mouse_pos[0] - screen_center.0,
+                                mouse_pos[1] - screen_center.1,
+                            ),
+                            &metrics,
+                            warp_mode,
+                            Some(my_location),
                         ));
 
-                        (Cow::Owned(pred_hand_state), my_location.inverted)
+                        (
+                            Cow::Owned(pred_hand_state),
+                            my_location.inverted,
+                            Some(my_location),
+                        )
                     } else {
-                        (Cow::Borrowed(real_hand_state), false)
+                        (Cow::Borrowed(real_hand_state), false, None)
                     };
                 let _ = real_hand_state;
+
+                let warp_pos = |pos: (f32, f32)| {
+                    ingame_hand_common::warp_pos(pos, &metrics, warp_mode, my_location)
+                };
 
                 mq::clear_background(views::BACKGROUND_COLOR);
 
@@ -142,7 +157,8 @@ impl views::ViewImpl for IngameHandView {
                     };
 
                     let location = metrics.player_loc(idx);
-                    let position = mq::Vec2::from(location.pos()) + mq::Vec2::from(screen_center);
+                    let position =
+                        mq::Vec2::from(warp_pos(location.pos())) + mq::Vec2::from(screen_center);
 
                     mq::set_camera(&normal_camera);
 
@@ -230,15 +246,17 @@ impl views::ViewImpl for IngameHandView {
                         &held_info,
                         &metrics,
                         location,
+                        my_location,
                         screen_center.into(),
                         started,
                         self.start_animation_progress,
+                        warp_mode,
                     );
 
                     if hand_extra.stalled {
-                        let stock_pos = mq::Vec2::from(
+                        let stock_pos = mq::Vec2::from(warp_pos(
                             metrics.player_stack_pos(ni_ty::PlayerStackLocation::Stock, location),
-                        ) + mq::Vec2::from(screen_center);
+                        )) + mq::Vec2::from(screen_center);
 
                         ctx.draw_text(
                             "Shuffling soon if game remains stalled...",
@@ -261,8 +279,8 @@ impl views::ViewImpl for IngameHandView {
 
                 for (i, stack) in pred_hand_state.lake_stacks().iter().enumerate() {
                     let loc = ni_ty::StackLocation::Lake(i as u16);
-                    let pos =
-                        mq::Vec2::from(metrics.stack_pos(loc)) + mq::Vec2::from(screen_center);
+                    let pos = mq::Vec2::from(warp_pos(metrics.stack_pos(loc)))
+                        + mq::Vec2::from(screen_center);
 
                     match stack.cards().last() {
                         None => {
@@ -287,19 +305,22 @@ impl views::ViewImpl for IngameHandView {
                         state.step(mq::get_frame_time());
                         let mouse_pos = state.get_pos();
 
+                        let cursor_pos = mq::Vec2::from(screen_center)
+                            + mq::Vec2::from(warp_pos(mouse_pos.into()));
+
                         if let Some(held) = state.inner.held {
                             ingame_hand_common::draw_held_state(
                                 ctx,
                                 &pred_hand_state,
                                 idx,
                                 held,
-                                mq::Vec2::from(screen_center) + mouse_pos,
+                                cursor_pos,
                             );
                         }
 
                         ctx.draw_cursor(
-                            screen_center.0 + mouse_pos[0] - 1.0,
-                            screen_center.1 + mouse_pos[1] - 1.0,
+                            cursor_pos[0] - 1.0,
+                            cursor_pos[1] - 1.0,
                             pred_hand_state.players()[idx].player_id(),
                         );
                     }

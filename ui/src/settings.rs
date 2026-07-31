@@ -18,6 +18,13 @@ pub enum DragMode {
     Hybrid,
 }
 
+#[derive(Clone, Copy, PartialEq, Deserialize, Serialize, Default)]
+pub enum WarpMode {
+    #[default]
+    Straight,
+    CenterMe,
+}
+
 #[derive(Clone, PartialEq, Deserialize, Serialize, Default)]
 pub enum CardTheme {
     #[default]
@@ -53,6 +60,8 @@ pub struct Settings {
     pub legacy_drag: Option<bool>,
 
     pub preferred_region: Option<String>,
+
+    pub warp_mode: WarpMode,
 }
 
 impl Default for Settings {
@@ -67,6 +76,7 @@ impl Default for Settings {
             legacy_nerts_callout: false,
             legacy_drag: None,
             preferred_region: None,
+            warp_mode: Default::default(),
         }
     }
 }

@@ -381,15 +381,19 @@ impl super::ViewImpl for PracticeHandView {
 
         let my_location = metrics.player_loc(0);
 
+        let warp_mode = ctx.settings_mutex.lock().unwrap().warp_mode;
+
         ingame_hand_common::draw_player_stacks(
             ctx,
             &hand.players()[0],
             &held_info,
             &metrics,
             my_location,
+            Some(my_location),
             screen_center.into(),
             started,
             self.start_animation_progress,
+            warp_mode,
         );
 
         if let Some(feeder_player) = hand.players().get(1) {
@@ -405,9 +409,11 @@ impl super::ViewImpl for PracticeHandView {
                 &self.feeder_state.mouse.held,
                 &metrics,
                 location,
+                Some(my_location),
                 screen_center.into(),
                 started,
                 self.start_animation_progress,
+                warp_mode,
             );
         }
 
