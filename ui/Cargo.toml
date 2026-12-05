@@ -31,12 +31,10 @@ bincode = "1.3.3"
 lexical = { version = "6.0.1", features = ["radix"] }
 serde_json = "1.0.72"
 serde = "1.0.131"
-dirs = "4.0.0"
 nertsio_ui_metrics = { path = "../ui_metrics" }
 futures-channel = "0.3.21"
 splines = { version = "4.0.3", features = ["glam"] }
-env_logger = "0.9.0"
-xwt-core = "0.6.0"
+xwt-core = "0.10.0"
 futures-io = "0.3.30"
 futures-ticker = "0.0.3"
 futures-timer = { version = "3.0.2", features = ["wasm-bindgen"] }
@@ -49,15 +47,18 @@ glam = "0.27"
 rand = "0.8.4"
 strum = "0.23.0"
 strum_macros = "0.23.1"
-sled = "0.34.7"
+log = "0.4.35"
 
 [build-dependencies]
 bureau = { path = "../../bureau" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+dirs = "4.0.0"
+env_logger = "0.9.0"
+sled = "0.34.7"
 tokio = { version = "1.14.0", features = ["rt-multi-thread", "sync", "fs", "io-util"] }
 wtransport = { version = "0.6.1", features = ["dangerous-configuration"] }
-xwt-wtransport = "0.13.0"
+xwt-wtransport = "0.21.0"
 atomicwrites = "0.3.1"
 async-bincode = { version = "0.7.2" }
 
@@ -68,7 +69,7 @@ wasm-bindgen-futures = "0.4.29"
 console_error_panic_hook = "0.1.7"
 web-sys = { version = "0.3.56", features = ["Window", "Storage"] }
 wasm-logger = "0.2.0"
-xwt-web = "0.15.0"
+xwt-web = "0.23.0"
 async-bincode = { version = "0.7.2", features = ["futures"], default-features = false }
 tokio-util = { version = "0.7.10", features = ["compat"] }
 
