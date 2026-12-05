@@ -52,7 +52,7 @@ strum_macros = "0.23.1"
 sled = "0.34.7"
 
 [build-dependencies]
-bureau = "0.2.0"
+bureau = { path = "../../bureau" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 tokio = { version = "1.14.0", features = ["rt-multi-thread", "sync", "fs", "io-util"] }
