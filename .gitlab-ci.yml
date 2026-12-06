@@ -56,4 +56,6 @@ build_ui_web:
         --local context=. \
         --local dockerfile=. \
         --opt filename=./docker/ui-web.Dockerfile \
+        --cache-from type=registry,ref=$CI_REGISTRY_IMAGE/cache-ui-web:$CI_COMMIT_REF_SLUG
+        --cache-to type=registry,ref=$CI_REGISTRY_IMAGE/cache-ui-web:$CI_COMMIT_REF_SLUG,mode=max
         --output type=image,\"name=$CI_REGISTRY_IMAGE/ui-web:$CI_COMMIT_REF_SLUG,$CI_REGISTRY_IMAGE/ui-web:$CI_COMMIT_SHA\",push=true
