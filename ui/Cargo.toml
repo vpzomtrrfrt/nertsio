@@ -50,7 +50,7 @@ strum_macros = "0.23.1"
 log = "0.4.35"
 
 [build-dependencies]
-bureau = { path = "../../bureau" }
+bureau = "0.3.0"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 dirs = "4.0.0"

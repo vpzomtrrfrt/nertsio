@@ -514,7 +514,9 @@ checksum = "46c5e41b57b8bba42a04676d81cb89e9ee8e859a1a66f80a5a72e1cb76b34d43"
 
 [[package]]
 name = "bureau"
-version = "0.2.1"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f2f538d65d0f822c23b7260e8158b3c6292758371b2383f3f09695185f8a563"
 dependencies = [
  "cargo",
  "license",
@@ -4402,7 +4404,7 @@ dependencies = [
  "web-sys",
  "web-time",
  "wtransport 0.6.1",
- "xwt-core 0.10.0",
+ "xwt-core",
  "xwt-web",
  "xwt-wtransport",
 ]
@@ -7700,6 +7702,8 @@ dependencies = [
 [[package]]
 name = "web-sys-async-io"
 version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b66291e1a2cb47dadf8673803d562e3f418cc2af6472377a44530c0a8b106203"
 dependencies = [
  "js-sys",
  "tokio 1.47.1",
@@ -7711,9 +7715,10 @@ dependencies = [
 [[package]]
 name = "web-sys-stream-utils"
 version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90af4c6d9515017d34626c0a1e5570cf44ca5f99dde4b88a406c033d8d9bba94"
 dependencies = [
  "js-sys",
- "log",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -7732,6 +7737,8 @@ dependencies = [
 [[package]]
 name = "web-wt-sys"
 version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6947647dac31313503c5d1f2f3bb1783d775d576ddada5886ec745ea72e6df90"
 dependencies = [
  "js-sys",
  "pastey",
@@ -8374,19 +8381,16 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 [[package]]
 name = "xwt-core"
 version = "0.10.0"
-
-[[package]]
-name = "xwt-core"
-version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd464c7ca8f51b8aba9a92aa74c2d0531ba281d855672cb1088dc975712011a5"
 
 [[package]]
 name = "xwt-web"
 version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b3ccee81c4164109d74c16fc085eb2f2e511c4fbc75b3bfd775b001d72010e5"
 dependencies = [
  "js-sys",
- "log",
  "thiserror 2.0.21",
  "tokio 1.47.1",
  "wasm-bindgen",
@@ -8395,7 +8399,7 @@ dependencies = [
  "web-sys-async-io",
  "web-sys-stream-utils",
  "web-wt-sys",
- "xwt-core 0.10.0",
+ "xwt-core",
 ]
 
 [[package]]
@@ -8407,7 +8411,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio 1.47.1",
  "wtransport 0.7.2",
- "xwt-core 0.10.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "xwt-core",
 ]
 
 [[package]]
