@@ -34,6 +34,11 @@
 				load("nertsio_ui_bg.wasm");
 			}
 
+			// Avoid opening context menu on right-click
+			document.getElementById("glcanvas").addEventListener("contextmenu", evt => {
+				evt.preventDefault();
+			});
+
 			run();
 		</script>
 	</body>
