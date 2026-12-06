@@ -39,3 +39,4 @@ RUN ./mkWasmUi.sh --locked
 
 FROM nginx:1.31-alpine
 COPY --from=builder /usr/src/nertsio/target/wasm32-unknown-unknown/dist /usr/share/nginx/html
+COPY misc/nginx.conf /etc/nginx/
