@@ -17,7 +17,6 @@ mod storage;
 mod util;
 mod views;
 
-
 mod licenses {
     include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 }
