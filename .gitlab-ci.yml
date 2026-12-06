@@ -37,3 +37,23 @@ build_overseer:
         --local dockerfile=. \
         --opt filename=./docker/overseer.Dockerfile \
         --output type=image,\"name=$CI_REGISTRY_IMAGE/overseer:$CI_COMMIT_REF_SLUG,$CI_REGISTRY_IMAGE/overseer:$CI_COMMIT_SHA\",push=true
+
+build_ui_web:
+  stage: build
+  image: moby/buildkit:v0.28.1-rootless
+
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+
+  before_script:
+    - mkdir -p ~/.docker
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > ~/.docker/config.json
+
+  script:
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=. \
+        --local dockerfile=. \
+        --opt filename=./docker/ui-web.Dockerfile \
+        --output type=image,\"name=$CI_REGISTRY_IMAGE/ui-web:$CI_COMMIT_REF_SLUG,$CI_REGISTRY_IMAGE/ui-web:$CI_COMMIT_SHA\",push=true
