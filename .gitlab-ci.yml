@@ -16,6 +16,8 @@ build_gameserver:
         --local context=. \
         --local dockerfile=. \
         --opt filename=./docker/gameserver.Dockerfile \
+        --import-cache type=registry,ref=$CI_REGISTRY_IMAGE/cache-gameserver:$CI_COMMIT_REF_SLUG \
+        --export-cache type=registry,ref=$CI_REGISTRY_IMAGE/cache-gameserver:$CI_COMMIT_REF_SLUG,mode=max \
         --output type=image,\"name=$CI_REGISTRY_IMAGE/gameserver:$CI_COMMIT_REF_SLUG,$CI_REGISTRY_IMAGE/gameserver:$CI_COMMIT_SHA\",push=true
 
 build_overseer:
@@ -36,6 +38,8 @@ build_overseer:
         --local context=. \
         --local dockerfile=. \
         --opt filename=./docker/overseer.Dockerfile \
+        --import-cache type=registry,ref=$CI_REGISTRY_IMAGE/cache-overseer:$CI_COMMIT_REF_SLUG \
+        --export-cache type=registry,ref=$CI_REGISTRY_IMAGE/cache-overseer:$CI_COMMIT_REF_SLUG,mode=max \
         --output type=image,\"name=$CI_REGISTRY_IMAGE/overseer:$CI_COMMIT_REF_SLUG,$CI_REGISTRY_IMAGE/overseer:$CI_COMMIT_SHA\",push=true
 
 build_ui_web:
@@ -56,4 +60,6 @@ build_ui_web:
         --local context=. \
         --local dockerfile=. \
         --opt filename=./docker/ui-web.Dockerfile \
+        --import-cache type=registry,ref=$CI_REGISTRY_IMAGE/cache-ui-web:$CI_COMMIT_REF_SLUG \
+        --export-cache type=registry,ref=$CI_REGISTRY_IMAGE/cache-ui-web:$CI_COMMIT_REF_SLUG,mode=max \
         --output type=image,\"name=$CI_REGISTRY_IMAGE/ui-web:$CI_COMMIT_REF_SLUG,$CI_REGISTRY_IMAGE/ui-web:$CI_COMMIT_SHA\",push=true
