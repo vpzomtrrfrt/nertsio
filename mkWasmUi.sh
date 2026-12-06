@@ -13,7 +13,7 @@ target/release/wasm-bindgen --target web --out-dir target/wasm32-unknown-unknown
 mkdir -p target/wasm32-unknown-unknown/dist
 cp target/wasm32-unknown-unknown/wbindgen/nertsio_ui.js target/wasm32-unknown-unknown/dist/
 cp target/wasm32-unknown-unknown/wbindgen/nertsio_ui_bg.wasm target/wasm32-unknown-unknown/dist/
-cp ~/.cargo/registry/src/index.crates.io-6f17d22bba15001f/macroquad-"$macroquad_version"/js/mq_js_bundle.js target/wasm32-unknown-unknown/dist/
+cp ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/macroquad-"$macroquad_version"/js/mq_js_bundle.js target/wasm32-unknown-unknown/dist/
 cp misc/index.html target/wasm32-unknown-unknown/dist/
 
 sed -i "/import \* as import[0-9]* from \"env\"/d" target/wasm32-unknown-unknown/dist/nertsio_ui.js
