@@ -5,6 +5,7 @@
 use nertsio_types as ni_ty;
 use rand::Rng;
 use redis::AsyncCommands;
+use rustls::pki_types::pem::PemObject;
 use std::collections::HashMap;
 use std::io::Read;
 use std::sync::Arc;
@@ -242,6 +243,10 @@ impl notify::EventHandler for CertReloader {
 
 #[tokio::main]
 async fn main() {
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .unwrap();
+
     let web_port: u16 = std::env::var("WEB_PORT")
         .as_deref()
         .unwrap_or("6466")
@@ -316,10 +321,11 @@ async fn main() {
         if let Some(connecting) = web_quic_endpoint.accept().await {
             Some((
                 async {
-                    let conn = connecting.await?;
+                    let req =
+                        wtransport::endpoint::IncomingSessionFuture::with_quic_incoming(connecting)
+                            .await?;
 
-                    let req = webtransport_quinn::accept(conn).await?;
-                    let session = req.ok().await?;
+                    let session = req.accept().await?;
 
                     Result::<_, anyhow::Error>::Ok(session)
                 },
@@ -404,17 +410,15 @@ fn load_server_config() -> quinn::ServerConfig {
 
             let mut certfile = std::io::BufReader::new(certfile);
 
-            let certs = rustls_pemfile::certs(&mut certfile)
-                .expect("Failed to parse certificate")
-                .into_iter()
-                .map(rustls::Certificate)
-                .collect();
+            let certs = rustls::pki_types::CertificateDer::pem_reader_iter(&mut certfile)
+                .collect::<Result<Vec<_>, _>>()
+                .expect("Failed to parse certificate");
 
             (certs, pkey)
         }
         None => {
             let mut keyfile = tempfile::NamedTempFile::new().unwrap();
-            let mut certfile = tempfile::NamedTempFile::new().unwrap();
+            let certfile = tempfile::NamedTempFile::new().unwrap();
 
             let status = std::process::Command::new("openssl")
                 .args([
@@ -436,21 +440,16 @@ fn load_server_config() -> quinn::ServerConfig {
             let pkey = openssl::rsa::Rsa::private_key_from_pem(&key).unwrap();
             let pkey = openssl::pkey::PKey::from_rsa(pkey).unwrap();
 
-            let mut cert = Vec::new();
-            certfile.read_to_end(&mut cert).unwrap();
-            let cert = rustls::Certificate(cert);
+            let cert = rustls::pki_types::CertificateDer::from_pem_file(certfile).unwrap();
 
             (vec![cert], pkey)
         }
     };
 
-    let privkey = rustls::PrivateKey(pkey.private_key_to_der().unwrap());
+    let privkey =
+        rustls::pki_types::PrivateKeyDer::try_from(pkey.private_key_to_der().unwrap()).unwrap();
 
     let mut server_config = rustls::ServerConfig::builder()
-        .with_safe_default_cipher_suites()
-        .with_safe_default_kx_groups()
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
         .with_no_client_auth()
         .with_single_cert(certs, privkey)
         .expect("Failed to initialize TLS config");
@@ -458,14 +457,16 @@ fn load_server_config() -> quinn::ServerConfig {
     server_config.key_log = Arc::new(rustls::KeyLogFile::new());
     server_config
         .alpn_protocols
-        .push(webtransport_quinn::ALPN.to_vec());
+        .push(wtransport::tls::WEBTRANSPORT_ALPN.to_vec());
 
     let server_config = Arc::new(server_config);
 
     let mut transport_config = quinn::TransportConfig::default();
     transport_config.keep_alive_interval(Some(std::time::Duration::from_secs(5)));
 
-    let mut web_quic_server_config = quinn::ServerConfig::with_crypto(server_config);
+    let mut web_quic_server_config = quinn::ServerConfig::with_crypto(Arc::new(
+        quinn::crypto::rustls::QuicServerConfig::try_from(server_config).unwrap(),
+    ));
     web_quic_server_config.transport = Arc::new(transport_config);
 
     web_quic_server_config

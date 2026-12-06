@@ -127,12 +127,12 @@ fn add_read_framing<S: tokio::io::AsyncRead>(
 }
 
 #[async_trait::async_trait]
-impl Connection for webtransport_quinn::Session {
+impl Connection for wtransport::Connection {
     type BiOut = MapErrAnyhowSink<
         bytes::Bytes,
         std::io::Error,
         tokio_util::codec::FramedWrite<
-            webtransport_quinn::SendStream,
+            wtransport::SendStream,
             tokio_util::codec::LengthDelimitedCodec,
         >,
     >;
@@ -140,7 +140,7 @@ impl Connection for webtransport_quinn::Session {
         bytes::BytesMut,
         std::io::Error,
         tokio_util::codec::FramedRead<
-            webtransport_quinn::RecvStream,
+            wtransport::RecvStream,
             tokio_util::codec::LengthDelimitedCodec,
         >,
     >;
@@ -156,13 +156,13 @@ impl Connection for webtransport_quinn::Session {
     }
 
     async fn start_bi_stream(&mut self) -> Result<(Self::BiOut, Self::BiIn), anyhow::Error> {
-        let (send, recv) = self.open_bi().await?;
+        let (send, recv) = self.open_bi().await?.await?;
 
         Ok((add_write_framing(send), add_read_framing(recv)))
     }
 
     async fn read_datagram(&self) -> Result<bytes::Bytes, anyhow::Error> {
-        self.read_datagram().await.map_err(Into::into)
+        Ok(self.receive_datagram().await?.payload())
     }
 
     fn create_handle(&self) -> Self::Handle {
@@ -172,8 +172,7 @@ impl Connection for webtransport_quinn::Session {
             let session = self.clone();
             tokio::spawn(async move {
                 while let Some(data) = datagrams_rx.recv().await {
-                    // it's not actually doing any async things but maybe they expect to in the future?
-                    if let Err(err) = session.send_datagram(data).await {
+                    if let Err(err) = session.send_datagram(data) {
                         eprintln!("Failed to send datagram: {:?}", err);
                     }
                 }
@@ -190,7 +189,7 @@ impl Connection for webtransport_quinn::Session {
 #[derive(Clone)]
 pub struct WebConnectionHandle {
     datagrams_tx: tokio::sync::mpsc::UnboundedSender<bytes::Bytes>,
-    session: webtransport_quinn::Session,
+    session: wtransport::Connection,
 }
 
 #[async_trait::async_trait]
