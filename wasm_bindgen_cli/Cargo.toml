@@ -1,0 +1,12 @@
+[package]
+name = "wasm_bindgen_cli"
+version = "0.2.130" # version must be >= 0.2.88 to compile
+edition = "2021"
+
+[dependencies]
+env_logger = "0.11.12"
+wasm-bindgen-cli = "0.2.130"
+
+[[bin]]
+name = "wasm-bindgen"
+path = "src/main.rs"
