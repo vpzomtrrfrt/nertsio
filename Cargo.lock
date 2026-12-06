@@ -4403,7 +4403,7 @@ dependencies = [
  "wasm-logger",
  "web-sys",
  "web-time",
- "wtransport 0.6.1",
+ "wtransport 0.7.2",
  "xwt-core",
  "xwt-web",
  "xwt-wtransport",
