@@ -1,13 +1,18 @@
 #!/bin/bash
-set -euo pipefail
+set -eo pipefail
+
+extra_flags=""
+
+if [ "$1" = "--locked" ]; then
+	extra_flags="--locked"
+fi
 
 macroquad_version="$(cat Cargo.lock | grep -A 1 "^name = \"macroquad\"\$" | tail -n 1 | sed "s/^version = \"\(.*\)\"\$/\1/")"
 
 rm -rf target/wasm32-unknown-unknown/dist/
 
-cargo build --target wasm32-unknown-unknown -p nertsio_ui --release
-
-cargo build -p wasm-bindgen-cli --release
+cargo build $extra_flags -p wasm_bindgen_cli --release
+cargo build $extra_flags --target wasm32-unknown-unknown -p nertsio_ui --release
 
 mkdir -p target/wasm32-unknown-unknown/wbindgen
 target/release/wasm-bindgen --target web --out-dir target/wasm32-unknown-unknown/wbindgen/ target/wasm32-unknown-unknown/release/nertsio_ui.wasm
