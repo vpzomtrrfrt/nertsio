@@ -12,6 +12,7 @@ pub enum PracticeSpec {
     Distribute,
     Stack,
     Flip,
+    React,
 }
 
 impl PracticeSpec {
@@ -225,6 +226,74 @@ impl PracticeSpec {
                     (0..(2 * 4)).map(|_| lake_stack()).collect(),
                 )
             }
+            PracticeSpec::React => {
+                let mut rng = rand::thread_rng();
+
+                let (tableau_stacks, feeder_stack) = {
+                    let mut tableau_stacks = vec![
+                        ni_ty::Stack::new(ni_ty::Ordering::AlternatingDown, false),
+                        ni_ty::Stack::new(ni_ty::Ordering::AlternatingDown, false),
+                        ni_ty::Stack::new(ni_ty::Ordering::AlternatingDown, false),
+                        ni_ty::Stack::new(ni_ty::Ordering::AlternatingDown, false),
+                    ];
+                    let mut feeder_stack =
+                        ni_ty::Stack::from_list_unordered(ni_ty::gen_player_deck(1).collect());
+
+                    let mut rank = ni_ty::Rank::KING;
+                    loop {
+                        for mut pair in [
+                            [ni_ty::Suit::Spades, ni_ty::Suit::Clubs],
+                            [ni_ty::Suit::Diamonds, ni_ty::Suit::Hearts],
+                        ] {
+                            rand::seq::SliceRandom::shuffle(&mut pair[..], &mut rng);
+
+                            let card1 =
+                                ni_ty::CardInstance::new(ni_ty::Card::new(pair[0], rank), 0);
+                            for stack in &mut tableau_stacks {
+                                if stack.try_add(card1).is_ok() {
+                                    break;
+                                }
+                            }
+
+                            feeder_stack
+                                .try_add(ni_ty::CardInstance::new(
+                                    ni_ty::Card::new(pair[1], rank),
+                                    1,
+                                ))
+                                .unwrap();
+                        }
+
+                        match rank.decrement() {
+                            Some(new_rank) => rank = new_rank,
+                            None => break,
+                        }
+                    }
+
+                    feeder_stack.shuffle(&mut rng);
+
+                    (tableau_stacks, feeder_stack)
+                };
+
+                ni_ty::HandState::raw(
+                    vec![
+                        ni_ty::HandPlayerState::raw(
+                            0,
+                            ni_ty::Stack::new(ni_ty::Ordering::Any, false),
+                            ni_ty::Stack::new(ni_ty::Ordering::Any, false),
+                            ni_ty::Stack::new(ni_ty::Ordering::Any, false),
+                            tableau_stacks,
+                        ),
+                        ni_ty::HandPlayerState::raw(
+                            0,
+                            ni_ty::Stack::new(ni_ty::Ordering::Any, false),
+                            feeder_stack,
+                            ni_ty::Stack::new(ni_ty::Ordering::Any, false),
+                            vec![],
+                        ),
+                    ],
+                    (0..(2 * 4)).map(|_| lake_stack()).collect(),
+                )
+            }
         }
     }
 
@@ -238,6 +307,10 @@ impl PracticeSpec {
 
                 player.stock_stack().is_empty() && player.waste_stack().is_empty()
             }
+            PracticeSpec::React => hand.players()[0]
+                .tableau_stacks()
+                .iter()
+                .all(|x| x.is_empty()),
         }
     }
 
@@ -249,7 +322,7 @@ impl PracticeSpec {
                 PracticeSpec::Distribute | PracticeSpec::Stack => {
                     usize::from(ni_ty::Rank::COUNT) * 4
                 }
-                PracticeSpec::Flip => 0,
+                PracticeSpec::Flip | PracticeSpec::React => 0,
             },
         )
     }
@@ -527,6 +600,70 @@ impl PracticeSpec {
                                     log::debug!("still no plan");
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            PracticeSpec::React => {
+                if feeder_state.plan.is_none() {
+                    let stock_pos = metrics.stack_pos(ni_ty::StackLocation::Player(
+                        1,
+                        ni_ty::PlayerStackLocation::Stock,
+                    ));
+
+                    if !(mq::Rect {
+                        x: stock_pos.0,
+                        y: stock_pos.1,
+                        w: metrics::CARD_WIDTH,
+                        h: metrics::CARD_HEIGHT,
+                    })
+                    .contains(feeder_state.mouse.position.into())
+                    {
+                        log::debug!("setting plan to summon");
+                        feeder_state.plan = Some(FeederPlan::Summon);
+                    } else if started {
+                        let feeder_player = hand.players().get(1).unwrap();
+
+                        let mut plan = None;
+                        for idx in 0..feeder_player.stock_stack().len() {
+                            let card: ni_ty::CardInstance =
+                                feeder_player.stock_stack().cards()[idx];
+
+                            let mut lake_stack_indices: Vec<_> =
+                                (0..hand.lake_stacks().len()).collect();
+                            rand::seq::SliceRandom::shuffle(
+                                &mut lake_stack_indices[..],
+                                &mut rand::thread_rng(),
+                            );
+
+                            for target_idx in lake_stack_indices {
+                                let stack = &hand.lake_stacks()[target_idx];
+                                if stack.can_add(card) {
+                                    plan = Some((idx, target_idx));
+                                    break;
+                                }
+                            }
+                        }
+
+                        if let Some((idx, target_idx)) = plan {
+                            let feeder_player = hand.players_mut().get_mut(1).unwrap();
+
+                            let card = feeder_player.stock_stack_mut().cards_mut().swap_remove(idx);
+
+                            // A previous failed feed could leave extra cards in waste
+                            feeder_player.return_stock();
+
+                            feeder_player.waste_stack_mut().try_add(card).unwrap();
+
+                            feeder_state.plan =
+                                Some(FeederPlan::HandAction(ni_ty::HandAction::Move {
+                                    from: ni_ty::StackLocation::Player(
+                                        1,
+                                        ni_ty::PlayerStackLocation::Waste,
+                                    ),
+                                    count: 1,
+                                    to: ni_ty::StackLocation::Lake(target_idx as u16),
+                                }));
                         }
                     }
                 }
