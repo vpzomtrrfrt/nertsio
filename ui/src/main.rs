@@ -514,8 +514,8 @@ async fn main() {
             }
         }
 
-        match events_recv.try_next() {
-            Ok(Some(evt)) => match evt {
+        match events_recv.try_recv() {
+            Ok(evt) => match evt {
                 ConnectionEvent::PlayerJoined => {
                     let mut settings_lock = settings_mutex.lock().unwrap();
                     let settings = &mut *settings_lock;
@@ -599,7 +599,6 @@ async fn main() {
                     macroquad::audio::stop_sound(&round_start_music);
                 }
             },
-            Ok(None) => unreachable!(),
             Err(_) => {
                 // no events
             }
